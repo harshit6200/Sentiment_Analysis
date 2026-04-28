@@ -65,8 +65,8 @@ http://localhost:5000
 
 ### 1. Advanced NLP
 ✅ Ensemble sentiment analysis (TextBlob + VADER)
-✅ Emotion detection (5 emotions)
-✅ Confidence scoring (0-1)
+✅ Emotion detection (5 emotions)Confidence scoring (0-1)
+✅ 
 ✅ Subjectivity analysis (0-1)
 ✅ Advanced preprocessing (5 steps)
 

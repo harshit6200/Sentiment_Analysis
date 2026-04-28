@@ -1,0 +1,30 @@
+# Quick Push to GitHub
+# Repository: https://github.com/harshit6200/Sentiment_Analysis.git
+
+# Run these commands in PowerShell/CMD:
+
+# 1. Navigate to project directory
+cd C:\Users\Harshit\Student_Sentiment_Analysis
+
+# 2. Initialize Git (if not already done)
+git init
+
+# 3. Add all files
+git add .
+
+# 4. Create first commit
+git commit -m "Initial commit: Student Sentiment Analysis System with NLP"
+
+# 5. Add your GitHub repository
+git remote add origin https://github.com/harshit6200/Sentiment_Analysis.git
+
+# 6. Push to GitHub
+git branch -M main
+git push -u origin main
+
+# If you get an error about remote already existing, run:
+# git remote remove origin
+# Then run step 5 again
+
+# If you need to force push (only if necessary):
+# git push -u origin main --force

@@ -194,6 +194,13 @@ def analyze(filename):
         results_df = pd.DataFrame(results)
         results_df['feedback'] = results_df['original']
         
+        # Normalize sentiment values to correct casing
+        results_df['sentiment'] = results_df['sentiment'].str.strip().str.capitalize()
+        results_df['sentiment'] = results_df['sentiment'].replace({
+            'Positive': 'Positive', 'Negative': 'Negative', 'Neutral': 'Neutral',
+            'POSITIVE': 'Positive', 'NEGATIVE': 'Negative', 'NEUTRAL': 'Neutral'
+        })
+        
         stats = analytics.calculate_statistics(results_df)
         sentiment_counts = results_df['sentiment'].value_counts().to_dict()
         emotion_totals = analytics.calculate_emotion_totals(results_df)
@@ -205,10 +212,7 @@ def analyze(filename):
         charts = {
             'pie': visualizer.create_sentiment_pie(sentiment_counts),
             'bar': visualizer.create_sentiment_bar(sentiment_counts),
-            'confidence': visualizer.create_confidence_distribution(results_df),
             'emotions': visualizer.create_emotion_radar(emotion_totals),
-            'wordcloud': visualizer.create_wordcloud(all_text),
-            'scatter': visualizer.create_subjectivity_scatter(results_df),
             'keywords': visualizer.create_top_keywords(keywords)
         }
         
@@ -220,14 +224,18 @@ def analyze(filename):
         
         results_df.to_csv(f'reports/analysis_{filename}', index=False)
         
+        # Log to verify correct counts
+        print(f"Total results: {len(results_df)}")
+        print(f"Sentiment counts: {sentiment_counts}")
+        print(f"Stats: {stats}")
+        
         return jsonify({
             'success': True,
             'stats': stats,
             'charts': charts,
             'insights': detailed_insights,
             'examples': examples,
-            'process_methodology': True,  # Flag to show process details
-            'results': results[:100]
+            'process_methodology': True
         })
     
     except Exception as e:

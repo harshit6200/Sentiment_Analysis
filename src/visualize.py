@@ -12,22 +12,44 @@ class AdvancedVisualizer:
             'Negative': '#e74c3c',
             'Neutral': '#95a5a6'
         }
+        # Fixed order - always show all 3 categories
+        self.sentiment_order = ['Positive', 'Negative', 'Neutral']
     
+    def _normalize_counts(self, sentiment_counts):
+        """Always return all 3 sentiments in fixed order, even if count is 0"""
+        normalized = {}
+        for s in self.sentiment_order:
+            # Handle case-insensitive keys
+            count = 0
+            for key, val in sentiment_counts.items():
+                if key.strip().lower() == s.lower():
+                    count = val
+                    break
+            normalized[s] = count
+        # Remove sentiments with 0 count only for pie chart
+        return normalized
+
     def create_sentiment_pie(self, sentiment_counts):
+        counts = self._normalize_counts(sentiment_counts)
+        # Only include non-zero values in pie
+        labels = [s for s in self.sentiment_order if counts[s] > 0]
+        values = [counts[s] for s in labels]
+        colors = [self.colors[s] for s in labels]
+
         return {
             'data': [{
                 'type': 'pie',
-                'labels': list(sentiment_counts.keys()),
-                'values': list(sentiment_counts.values()),
+                'labels': labels,
+                'values': values,
                 'marker': {
-                    'colors': [self.colors[s] for s in sentiment_counts.keys()],
+                    'colors': colors,
                     'line': {'color': 'rgba(255,255,255,0.8)', 'width': 3}
                 },
                 'hole': 0.45,
                 'textinfo': 'label+percent',
                 'textfont': {'size': 16, 'color': 'white', 'family': 'Inter'},
                 'hoverinfo': 'label+value+percent',
-                'pull': [0.05, 0.05, 0.05]
+                'pull': [0.05] * len(labels)
             }],
             'layout': {
                 'title': {
@@ -49,17 +71,23 @@ class AdvancedVisualizer:
         }
     
     def create_sentiment_bar(self, sentiment_counts):
+        counts = self._normalize_counts(sentiment_counts)
+        # Always show all 3 bars including 0 values
+        labels = self.sentiment_order
+        values = [counts[s] for s in labels]
+        colors = [self.colors[s] for s in labels]
+
         return {
             'data': [{
                 'type': 'bar',
-                'x': list(sentiment_counts.keys()),
-                'y': list(sentiment_counts.values()),
+                'x': labels,
+                'y': values,
                 'marker': {
-                    'color': [self.colors[s] for s in sentiment_counts.keys()],
+                    'color': colors,
                     'line': {'color': 'rgba(255,255,255,0.8)', 'width': 2},
                     'opacity': 0.9
                 },
-                'text': list(sentiment_counts.values()),
+                'text': values,
                 'textposition': 'outside',
                 'textfont': {'size': 16, 'color': 'white', 'weight': 700},
                 'hovertemplate': '<b>%{x}</b><br>Count: %{y}<extra></extra>'
@@ -73,7 +101,9 @@ class AdvancedVisualizer:
                     'title': {'text': 'Sentiment Category', 'font': {'color': 'white', 'size': 14}},
                     'tickfont': {'color': 'white', 'size': 13},
                     'gridcolor': 'rgba(255,255,255,0.1)',
-                    'showgrid': False
+                    'showgrid': False,
+                    'categoryorder': 'array',
+                    'categoryarray': labels
                 },
                 'yaxis': {
                     'title': {'text': 'Number of Responses', 'font': {'color': 'white', 'size': 14}},

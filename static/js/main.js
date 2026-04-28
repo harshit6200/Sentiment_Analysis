@@ -105,7 +105,6 @@ function startAnalysis() {
 }
 
 function combineAnalysisResults(results) {
-    // Check for failed results and provide detailed error info
     const failedResults = results.filter(r => !r.success);
     if (failedResults.length > 0) {
         console.error('Failed results:', failedResults);
@@ -115,7 +114,12 @@ function combineAnalysisResults(results) {
         };
     }
 
-    // Combine statistics
+    // If only one file, return directly without recombining
+    if (results.length === 1) {
+        return results[0];
+    }
+
+    // Combine statistics from multiple files
     const combinedStats = {
         total_feedback: 0,
         positive_count: 0,
@@ -126,7 +130,6 @@ function combineAnalysisResults(results) {
 
     let totalConfidence = 0;
     const allExamples = { positive: [], negative: [], neutral: [] };
-    const allCharts = results[0].charts; // Use first file's chart structure
     
     results.forEach(result => {
         combinedStats.total_feedback += result.stats.total_feedback;
@@ -134,11 +137,9 @@ function combineAnalysisResults(results) {
         combinedStats.negative_count += result.stats.negative_count;
         combinedStats.neutral_count += result.stats.neutral_count;
         totalConfidence += result.stats.avg_confidence * result.stats.total_feedback;
-        
-        // Combine examples
-        allExamples.positive.push(...result.examples.positive.slice(0, 2));
-        allExamples.negative.push(...result.examples.negative.slice(0, 2));
-        allExamples.neutral.push(...result.examples.neutral.slice(0, 2));
+        allExamples.positive.push(...(result.examples.positive || []).slice(0, 2));
+        allExamples.negative.push(...(result.examples.negative || []).slice(0, 2));
+        allExamples.neutral.push(...(result.examples.neutral || []).slice(0, 2));
     });
 
     combinedStats.avg_confidence = totalConfidence / combinedStats.total_feedback;
@@ -146,17 +147,25 @@ function combineAnalysisResults(results) {
     combinedStats.negative_percentage = Math.round((combinedStats.negative_count / combinedStats.total_feedback) * 100);
     combinedStats.neutral_percentage = Math.round((combinedStats.neutral_count / combinedStats.total_feedback) * 100);
 
+    // Rebuild charts using combined counts
+    const combinedSentimentCounts = {
+        Positive: combinedStats.positive_count,
+        Negative: combinedStats.negative_count,
+        Neutral: combinedStats.neutral_count
+    };
+
     return {
         success: true,
         stats: combinedStats,
-        charts: allCharts,
-        insights: results[0].insights, // Use first file's insights as template
+        charts: results[0].charts, // Use first file charts as base
+        insights: results[0].insights,
         examples: {
             positive: allExamples.positive.slice(0, 6),
             negative: allExamples.negative.slice(0, 6),
             neutral: allExamples.neutral.slice(0, 6)
         },
-        process_methodology: true
+        process_methodology: true,
+        combined_counts: combinedSentimentCounts  // Pass for chart re-rendering
     };
 }
 
@@ -191,20 +200,68 @@ function displayResults(data) {
         console.log('No process methodology flag in data');
     }
     
-    // Display charts
+    // Display charts - use combined_counts to re-render if multiple files
     if (data.charts) {
-        if (data.charts.pie) {
-            Plotly.newPlot('pieChart', data.charts.pie.data, data.charts.pie.layout, {responsive: true, displayModeBar: true});
-        }
-        if (data.charts.bar) {
-            Plotly.newPlot('barChart', data.charts.bar.data, data.charts.bar.layout, {responsive: true, displayModeBar: true});
-        }
+        const counts = data.combined_counts || {
+            Positive: stats.positive_count,
+            Negative: stats.negative_count,
+            Neutral: stats.neutral_count
+        };
+
+        // Always re-render pie and bar with correct counts from stats
+        const pieData = [{
+            type: 'pie',
+            labels: Object.keys(counts).filter(k => counts[k] > 0),
+            values: Object.keys(counts).filter(k => counts[k] > 0).map(k => counts[k]),
+            marker: {
+                colors: Object.keys(counts).filter(k => counts[k] > 0).map(k => 
+                    k === 'Positive' ? '#2ecc71' : k === 'Negative' ? '#e74c3c' : '#95a5a6'
+                ),
+                line: { color: 'rgba(255,255,255,0.8)', width: 3 }
+            },
+            hole: 0.45,
+            textinfo: 'label+percent',
+            textfont: { size: 16, color: 'white' },
+            hoverinfo: 'label+value+percent',
+            pull: [0.05, 0.05, 0.05]
+        }];
+        const pieLayout = {
+            title: { text: '🎯 Sentiment Distribution', font: { size: 22, color: 'white' } },
+            height: 450, showlegend: true,
+            legend: { font: { color: 'white', size: 14 }, bgcolor: 'rgba(255,255,255,0.1)' },
+            paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+            margin: { t: 80, b: 40, l: 40, r: 40 }
+        };
+        Plotly.newPlot('pieChart', pieData, pieLayout, { responsive: true, displayModeBar: true });
+
+        const barData = [{
+            type: 'bar',
+            x: ['Positive', 'Negative', 'Neutral'],
+            y: [counts.Positive || 0, counts.Negative || 0, counts.Neutral || 0],
+            marker: {
+                color: ['#2ecc71', '#e74c3c', '#95a5a6'],
+                line: { color: 'rgba(255,255,255,0.8)', width: 2 }, opacity: 0.9
+            },
+            text: [counts.Positive || 0, counts.Negative || 0, counts.Neutral || 0],
+            textposition: 'outside',
+            textfont: { size: 16, color: 'white' },
+            hovertemplate: '<b>%{x}</b><br>Count: %{y}<extra></extra>'
+        }];
+        const barLayout = {
+            title: { text: '📊 Sentiment Count Analysis', font: { size: 22, color: 'white' } },
+            xaxis: { tickfont: { color: 'white', size: 13 }, showgrid: false },
+            yaxis: { tickfont: { color: 'white', size: 13 }, gridcolor: 'rgba(255,255,255,0.2)' },
+            height: 450,
+            paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+            margin: { t: 80, b: 80, l: 80, r: 40 }
+        };
+        Plotly.newPlot('barChart', barData, barLayout, { responsive: true, displayModeBar: true });
+
         if (data.charts.emotions) {
-            console.log('Emotion chart data:', data.charts.emotions);
-            Plotly.newPlot('emotionChart', data.charts.emotions.data, data.charts.emotions.layout, {responsive: true, displayModeBar: true});
+            Plotly.newPlot('emotionChart', data.charts.emotions.data, data.charts.emotions.layout, { responsive: true, displayModeBar: true });
         }
         if (data.charts.keywords) {
-            Plotly.newPlot('keywordsChart', data.charts.keywords.data, data.charts.keywords.layout, {responsive: true, displayModeBar: true});
+            Plotly.newPlot('keywordsChart', data.charts.keywords.data, data.charts.keywords.layout, { responsive: true, displayModeBar: true });
         }
     }
     
